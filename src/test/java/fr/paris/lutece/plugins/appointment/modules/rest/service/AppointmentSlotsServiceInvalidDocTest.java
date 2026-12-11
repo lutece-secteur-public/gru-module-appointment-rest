@@ -42,10 +42,13 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.sun.net.httpserver.HttpServer;
 
+import fr.paris.lutece.plugins.appointment.modules.rest.business.providers.SolrProvider;
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.AppointmentSlotsSearchPOJO;
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.InfoSlot;
 import fr.paris.lutece.test.LuteceTestCase;
@@ -65,41 +68,64 @@ public class AppointmentSlotsServiceInvalidDocTest extends LuteceTestCase
             + "{\"uid_form_string\":\"mp2\",\"url\":\"http://localhost/site/jsp/site/Portal.jsp?page=appointment&id_form=8\"},"
             + "{\"uid_form_string\":\"mp2\",\"url\":\"not a uri at all\"}"
             + "]}}";
+    private static final String PROPERTY_SOLR_BASE_URL = "appointment-rest.solr.base_url";
     private static HttpServer _server;
-
-    // the search engine stub (system property, above the Lutece configuration) before the Lutece test context starts
-    static
-    {
-        try
-        {
-            _server = HttpServer.create( new InetSocketAddress( "127.0.0.1", 0 ), 0 );
-            _server.createContext( "/solr/select", exchange -> {
-                exchange.getRequestBody( ).readAllBytes( );
-                byte [ ] body = DOCS.getBytes( StandardCharsets.UTF_8 );
-                exchange.getResponseHeaders( ).add( "Content-Type", "application/json" );
-                exchange.getResponseHeaders( ).add( "Connection", "close" );
-                exchange.sendResponseHeaders( 200, body.length );
-                try ( OutputStream out = exchange.getResponseBody( ) )
-                {
-                    out.write( body );
-                }
-            } );
-            _server.start( );
-            System.setProperty( "appointment-rest.solr.base_url", "http://127.0.0.1:" + _server.getAddress( ).getPort( ) + "/solr" );
-        }
-        catch( IOException e )
-        {
-            throw new IllegalStateException( e );
-        }
-    }
+    private static String _strFormerBaseUrl;
 
     @Inject
     private AppointmentSlotsService _service;
+    @Inject
+    private SolrProvider _solrProvider;
+
+    /**
+     * Starts the search engine stub and points the search engine URL at it (system property, above the Lutece
+     * configuration)
+     *
+     * @throws IOException
+     *             if the stub cannot start
+     */
+    @BeforeAll
+    static void startSearchEngineStub( ) throws IOException
+    {
+        _server = HttpServer.create( new InetSocketAddress( "127.0.0.1", 0 ), 0 );
+        _server.createContext( "/solr/select", exchange -> {
+            exchange.getRequestBody( ).readAllBytes( );
+            byte [ ] body = DOCS.getBytes( StandardCharsets.UTF_8 );
+            exchange.getResponseHeaders( ).add( "Content-Type", "application/json" );
+            exchange.getResponseHeaders( ).add( "Connection", "close" );
+            exchange.sendResponseHeaders( 200, body.length );
+            try ( OutputStream out = exchange.getResponseBody( ) )
+            {
+                out.write( body );
+            }
+        } );
+        _server.start( );
+        _strFormerBaseUrl = System.getProperty( PROPERTY_SOLR_BASE_URL );
+        System.setProperty( PROPERTY_SOLR_BASE_URL, "http://127.0.0.1:" + _server.getAddress( ).getPort( ) + "/solr" );
+    }
+
+    /**
+     * The provider reads the search engine URL when it is created: read it again, whatever created it before, so that
+     * the test never calls the search engine of the configuration
+     */
+    @BeforeEach
+    public void readSearchEngineUrl( )
+    {
+        _solrProvider.init( );
+    }
 
     @AfterAll
-    static void stop( )
+    static void stopSearchEngineStub( )
     {
         _server.stop( 0 );
+        if ( _strFormerBaseUrl == null )
+        {
+            System.clearProperty( PROPERTY_SOLR_BASE_URL );
+        }
+        else
+        {
+            System.setProperty( PROPERTY_SOLR_BASE_URL, _strFormerBaseUrl );
+        }
     }
 
     @Test
