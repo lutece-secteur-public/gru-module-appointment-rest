@@ -174,8 +174,9 @@ public class AppointmentSlotsService
         }
         catch( URISyntaxException e )
         {
-            AppLogService.error( e.getMessage( ), e );
-            throw new AppException( e.getMessage( ), e );
+            // the message and the cause quote the url
+            AppLogService.error( "Appointment REST: a slot of the search engine has an invalid url ({})", e.getReason( ) );
+            throw new AppException( "Invalid url of a slot: " + e.getReason( ) );
         }
         return params.stream( ).collect( Collectors.toMap( NameValuePair::getName, NameValuePair::getValue ) );
     }

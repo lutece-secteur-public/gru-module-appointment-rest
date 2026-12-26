@@ -46,6 +46,7 @@ import fr.paris.lutece.plugins.rest.service.RestConstants;
 import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
+import fr.paris.lutece.util.httpaccess.InvalidResponseStatus;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -126,12 +127,12 @@ public class AppointmentRest
         }
         catch( HttpAccessException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            logSearchEngineError( e );
             return error( Response.Status.SERVICE_UNAVAILABLE, AppPropertiesService.getProperty( SOLR_EXCEPTION ) );
         }
         catch( JsonProcessingException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            logSearchEngineError( e );
             return error( Response.Status.BAD_GATEWAY, AppPropertiesService.getProperty( JSON_EXCEPTION ) );
         }
     }
@@ -159,13 +160,32 @@ public class AppointmentRest
         }
         catch( HttpAccessException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            logSearchEngineError( e );
             return error( Response.Status.SERVICE_UNAVAILABLE, AppPropertiesService.getProperty( SOLR_EXCEPTION ) );
         }
         catch( JsonProcessingException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            logSearchEngineError( e );
             return error( Response.Status.BAD_GATEWAY, AppPropertiesService.getProperty( JSON_EXCEPTION ) );
+        }
+    }
+
+    /**
+     * Logs a failure of the search engine on one line: a visitor can cause it, and its message may hold the query and the answer of the search engine
+     *
+     * @param e
+     *            the failure
+     */
+    private static void logSearchEngineError( Exception e )
+    {
+        if ( e instanceof InvalidResponseStatus )
+        {
+            AppLogService.error( "Appointment REST: the search engine answered with the status {}", ( (InvalidResponseStatus) e ).getResponseStatus( ) );
+        }
+        else
+        {
+            AppLogService.error( "Appointment REST: no valid answer of the search engine ({})",
+                    ( e.getCause( ) != null ? e.getCause( ) : e ).getClass( ).getSimpleName( ) );
         }
     }
 

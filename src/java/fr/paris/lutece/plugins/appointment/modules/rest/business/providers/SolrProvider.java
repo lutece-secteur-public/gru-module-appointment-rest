@@ -100,7 +100,7 @@ public class SolrProvider implements IAppointmentDataProvider
 
         StringBuilder query = generateAvailableTimeSlotSolrQuery( appointmentIds, startDate, endDate, documentNumber );
 
-        AppLogService.debug( "Solr query getAvailableTimeSlot : {}", query );
+        AppLogService.debug( "Solr query getAvailableTimeSlot : {} characters", query.length( ) );
 
         String strUrl = _strBaseUrl + query;
 
@@ -186,7 +186,7 @@ public class SolrProvider implements IAppointmentDataProvider
 
         StringBuilder query = generateManagedMeetingPoints( );
 
-        AppLogService.debug( "Solr query getManagedMeetingPoints : {}", query );
+        AppLogService.debug( "Solr query getManagedMeetingPoints : {} characters", query.length( ) );
 
         String strUrl = _strBaseUrl + query;
 

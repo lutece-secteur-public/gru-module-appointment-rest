@@ -149,4 +149,53 @@ public class AppointmentRestTest extends LuteceTestCase
         assertEquals( "start_date", detail.get( 0 ).path( "loc" ).get( 0 ).asText( ) );
         assertEquals( "Invalid", detail.get( 0 ).path( "type" ).asText( ) );
     }
+
+    /**
+     * The failure of the search engine is one line, without its query nor its answer
+     */
+    @Test
+    public void testFailureLogHoldsNoQueryNorAnswer( )
+    {
+        AppointmentRest rest = new AppointmentRest( );
+        rest._appointmentRestService = new IAppointmentRestService( )
+        {
+            @Override
+            public Map<String, List<InfoSlot>> getAvailableTimeSlots( AppointmentSlotsSearchPOJO search ) throws HttpAccessException
+            {
+                return null;
+            }
+
+            @Override
+            public List<MeetingPointPOJO> getManagedMeetingPoints( ) throws HttpAccessException
+            {
+                throw new fr.paris.lutece.util.httpaccess.InvalidResponseStatus( "http://solr/select?q=canary-query", 400, "canary-body", null );
+            }
+        };
+        List<String> listMessages = new java.util.concurrent.CopyOnWriteArrayList<>( );
+        org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( "lutece.application" );
+        org.apache.logging.log4j.Level level = logger.getLevel( );
+        org.apache.logging.log4j.core.appender.AbstractAppender appender = new org.apache.logging.log4j.core.appender.AbstractAppender( "logContent", null, null,
+                true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY )
+        {
+            @Override
+            public void append( org.apache.logging.log4j.core.LogEvent event )
+            {
+                listMessages.add( event.getMessage( ).getFormattedMessage( ) + " " + event.getThrown( ) );
+            }
+        };
+        appender.start( );
+        logger.addAppender( appender );
+        logger.setLevel( org.apache.logging.log4j.Level.ALL );
+        try
+        {
+            rest.getManagedMeetingPoints( new MockHttpServletRequest( ) );
+        }
+        finally
+        {
+            logger.removeAppender( appender );
+            logger.setLevel( level );
+            appender.stop( );
+        }
+        assertEquals( List.of( "Appointment REST: the search engine answered with the status 400 null" ), listMessages );
+    }
 }
