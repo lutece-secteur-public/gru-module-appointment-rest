@@ -73,6 +73,7 @@ public class AppointmentRest
 {
     private static final Logger LOGGER = LogManager.getLogger( );
     private static final RepeatedErrorLog SEARCH_ERRORS = new RepeatedErrorLog( LOGGER );
+    private static final String KEY_REFUSED = "refused ";
     private static final Set<String> SEARCH_ERROR_KEYS = ConcurrentHashMap.newKeySet( );
 
     public static final String SOLR_EXCEPTION = "appointment-rest.solr.exception.message";
@@ -193,7 +194,7 @@ public class AppointmentRest
         String strReason = e instanceof InvalidResponseStatus ? "status " + ( (InvalidResponseStatus) e ).getResponseStatus( ) : RepeatedErrorLog.describe( e );
         if ( isRequestRefused( e ) )
         {
-            LOGGER.warn( "Appointment REST: the search engine refused a request ({})", strReason );
+            SEARCH_ERRORS.warnWithoutException( KEY_REFUSED + strReason, "Appointment REST: the search engine refused a request (" + strReason + ")", e );
             return;
         }
         SEARCH_ERROR_KEYS.add( strReason );
@@ -201,7 +202,7 @@ public class AppointmentRest
     }
 
     /**
-     * Tells a refusal of one request (4xx) from a failure of the service: no answer, 5xx, access refused or too many calls
+     * Tells a refusal of one request (4xx) from a failure of the service: no answer, 5xx, access refused, wrong address or too many calls
      *
      * @param e
      *            the failure
@@ -214,7 +215,7 @@ public class AppointmentRest
             return false;
         }
         int nStatus = ( (InvalidResponseStatus) e ).getResponseStatus( );
-        return nStatus >= 400 && nStatus < 500 && nStatus != 401 && nStatus != 403 && nStatus != 429;
+        return nStatus >= 400 && nStatus < 500 && nStatus != 401 && nStatus != 403 && nStatus != 404 && nStatus != 405 && nStatus != 429;
     }
 
     /**
