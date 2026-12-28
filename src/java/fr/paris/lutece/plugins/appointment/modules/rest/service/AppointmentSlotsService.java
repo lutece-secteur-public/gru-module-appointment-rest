@@ -140,8 +140,7 @@ public class AppointmentSlotsService
         }
         catch( RuntimeException e )
         {
-            LOGGER.warn( "Search engine slot document skipped: invalid URL or starting date ({} {}): {}", slot.getUidFormString( ),
-                    StringUtils.abbreviate( slot.getUrl( ), 200 ), e.getMessage( ) );
+            LOGGER.warn( "Search engine slot document skipped: invalid URL or starting date ({}): {}", slot.getUidFormString( ), e.getClass( ).getName( ) );
             return null;
         }
     }
