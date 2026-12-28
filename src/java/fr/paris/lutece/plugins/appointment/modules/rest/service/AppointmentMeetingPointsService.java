@@ -39,7 +39,8 @@ import fr.paris.lutece.plugins.appointment.modules.rest.business.providers.IAppo
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.MeetingPointPOJO;
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.SolrMeetingPointPOJO;
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.SolrResponseMeetingPointPOJO;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
 
@@ -55,6 +56,7 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class AppointmentMeetingPointsService
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
 
     private static final String PROPERTY_WEBSITE_URL = "appointment-rest.website.url";
 
@@ -68,7 +70,7 @@ public class AppointmentMeetingPointsService
     @PostConstruct
     public void init( )
     {
-        AppLogService.info( "DatatProvider loaded : {}", _dataProvider.getName( ) );
+        LOGGER.info( "Appointment REST: data provider of the meeting points: {}", _dataProvider.getName( ) );
         _strWebsiteURL = AppPropertiesService.getProperty( PROPERTY_WEBSITE_URL, MeetingPointPOJO.DEFAULT_WEBSITE_URL_RDV );
     }
 

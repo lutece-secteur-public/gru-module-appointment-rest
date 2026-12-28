@@ -43,7 +43,9 @@ import fr.paris.lutece.plugins.appointment.modules.rest.service.IAppointmentRest
 import fr.paris.lutece.plugins.appointment.modules.rest.util.contsants.AppointmentRestConstants;
 import fr.paris.lutece.plugins.appointment.service.AppointmentPlugin;
 import fr.paris.lutece.plugins.rest.service.RestConstants;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import fr.paris.lutece.portal.service.util.RepeatedErrorLog;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
 import fr.paris.lutece.util.httpaccess.InvalidResponseStatus;
@@ -60,6 +62,8 @@ import jakarta.ws.rs.core.Response;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDate;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,6 +71,9 @@ import java.util.Optional;
 @Path( RestConstants.BASE_PATH + AppointmentPlugin.PLUGIN_NAME )
 public class AppointmentRest
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
+    private static final RepeatedErrorLog SEARCH_ERRORS = new RepeatedErrorLog( LOGGER );
+    private static final Set<String> SEARCH_ERROR_KEYS = ConcurrentHashMap.newKeySet( );
 
     public static final String SOLR_EXCEPTION = "appointment-rest.solr.exception.message";
     public static final String JSON_EXCEPTION = "appointment-rest.json.exception.message";
@@ -123,7 +130,9 @@ public class AppointmentRest
                     LocalDate.parse( startDate, AppointmentRestConstants.SEARCH_DATE_FORMATTER ),
                     LocalDate.parse( endDate, AppointmentRestConstants.SEARCH_DATE_FORMATTER ), reason,
                     Optional.ofNullable( documentsNumber ).map( Integer::valueOf ).orElse( DEFAULT_DOCUMENTS_NUMBER ) );
-            return json( Response.Status.OK.getStatusCode( ), _appointmentRestService.getAvailableTimeSlots( search ) );
+            Object slots = _appointmentRestService.getAvailableTimeSlots( search );
+            endSearchEngineErrors( );
+            return json( Response.Status.OK.getStatusCode( ), slots );
         }
         catch( HttpAccessException e )
         {
@@ -156,7 +165,9 @@ public class AppointmentRest
         }
         try
         {
-            return json( Response.Status.OK.getStatusCode( ), _appointmentRestService.getManagedMeetingPoints( ) );
+            Object meetingPoints = _appointmentRestService.getManagedMeetingPoints( );
+            endSearchEngineErrors( );
+            return json( Response.Status.OK.getStatusCode( ), meetingPoints );
         }
         catch( HttpAccessException e )
         {
@@ -171,21 +182,57 @@ public class AppointmentRest
     }
 
     /**
-     * Logs a failure of the search engine on one line: a visitor can cause it, and its message may hold the query and the answer of the search engine
+     * Logs a failure of the search engine once, then counts it: a visitor can cause it, and its message may hold the query and the answer of the search
+     * engine
      *
      * @param e
      *            the failure
      */
     private static void logSearchEngineError( Exception e )
     {
-        if ( e instanceof InvalidResponseStatus )
+        String strReason = e instanceof InvalidResponseStatus ? "status " + ( (InvalidResponseStatus) e ).getResponseStatus( ) : RepeatedErrorLog.describe( e );
+        if ( isRequestRefused( e ) )
         {
-            AppLogService.error( "Appointment REST: the search engine answered with the status {}", ( (InvalidResponseStatus) e ).getResponseStatus( ) );
+            LOGGER.warn( "Appointment REST: the search engine refused a request ({})", strReason );
+            return;
         }
-        else
+        SEARCH_ERROR_KEYS.add( strReason );
+        SEARCH_ERRORS.errorWithoutException( strReason, "Appointment REST: no valid answer of the search engine (" + strReason + ")", e );
+    }
+
+    /**
+     * Tells a refusal of one request (4xx) from a failure of the service: no answer, 5xx, access refused or too many calls
+     *
+     * @param e
+     *            the failure
+     * @return true if only this request is refused
+     */
+    private static boolean isRequestRefused( Exception e )
+    {
+        if ( !( e instanceof InvalidResponseStatus ) )
         {
-            AppLogService.error( "Appointment REST: no valid answer of the search engine ({})",
-                    ( e.getCause( ) != null ? e.getCause( ) : e ).getClass( ).getSimpleName( ) );
+            return false;
+        }
+        int nStatus = ( (InvalidResponseStatus) e ).getResponseStatus( );
+        return nStatus >= 400 && nStatus < 500 && nStatus != 401 && nStatus != 403 && nStatus != 429;
+    }
+
+    /**
+     * Ends the failures of the search engine: it answers
+     */
+    private static void endSearchEngineErrors( )
+    {
+        long lCount = 0;
+
+        for ( String strKey : SEARCH_ERROR_KEYS )
+        {
+            SEARCH_ERROR_KEYS.remove( strKey );
+            lCount += SEARCH_ERRORS.end( strKey );
+        }
+
+        if ( lCount > 0 )
+        {
+            LOGGER.info( "Appointment REST: the search engine answers again after {} failure(s) on this instance", lCount );
         }
     }
 

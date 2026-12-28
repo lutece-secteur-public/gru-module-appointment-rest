@@ -41,7 +41,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.SolrAppointmentSlotPOJO;
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.SolrMeetingPointPOJO;
 import fr.paris.lutece.plugins.appointment.modules.rest.util.contsants.AppointmentRestConstants;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.httpaccess.HttpAccess;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
@@ -61,6 +62,7 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 public class SolrProvider implements IAppointmentDataProvider
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
 
     // Constants
     private static final String PROVIDER_NAME = "solr.provider";
@@ -100,7 +102,7 @@ public class SolrProvider implements IAppointmentDataProvider
 
         StringBuilder query = generateAvailableTimeSlotSolrQuery( appointmentIds, startDate, endDate, documentNumber );
 
-        AppLogService.debug( "Solr query getAvailableTimeSlot : {} characters", query.length( ) );
+        LOGGER.debug( "Solr query getAvailableTimeSlot : {} characters", query.length( ) );
 
         String strUrl = _strBaseUrl + query;
 
@@ -186,7 +188,7 @@ public class SolrProvider implements IAppointmentDataProvider
 
         StringBuilder query = generateManagedMeetingPoints( );
 
-        AppLogService.debug( "Solr query getManagedMeetingPoints : {} characters", query.length( ) );
+        LOGGER.debug( "Solr query getManagedMeetingPoints : {} characters", query.length( ) );
 
         String strUrl = _strBaseUrl + query;
 
@@ -219,7 +221,7 @@ public class SolrProvider implements IAppointmentDataProvider
         }
         catch( UnsupportedEncodingException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            LOGGER.error( "Appointment REST: the encoding of the property {} is not supported", PROPERTY_ENCODE_URI_ENCODING, e );
         }
 
         return strEncoded;

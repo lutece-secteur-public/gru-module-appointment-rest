@@ -172,7 +172,7 @@ public class AppointmentRestTest extends LuteceTestCase
             }
         };
         List<String> listMessages = new java.util.concurrent.CopyOnWriteArrayList<>( );
-        org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( "lutece.application" );
+        org.apache.logging.log4j.core.Logger logger = (org.apache.logging.log4j.core.Logger) org.apache.logging.log4j.LogManager.getLogger( AppointmentRest.class );
         org.apache.logging.log4j.Level level = logger.getLevel( );
         org.apache.logging.log4j.core.appender.AbstractAppender appender = new org.apache.logging.log4j.core.appender.AbstractAppender( "logContent", null, null,
                 true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY )
@@ -196,6 +196,6 @@ public class AppointmentRestTest extends LuteceTestCase
             logger.setLevel( level );
             appender.stop( );
         }
-        assertEquals( List.of( "Appointment REST: the search engine answered with the status 400 null" ), listMessages );
+        assertEquals( List.of( "Appointment REST: the search engine refused a request (status 400) null" ), listMessages );
     }
 }

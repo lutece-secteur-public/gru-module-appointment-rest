@@ -41,7 +41,6 @@ import fr.paris.lutece.plugins.appointment.modules.rest.pojo.AppointmentSlotsSea
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.InfoSlot;
 import fr.paris.lutece.plugins.appointment.modules.rest.pojo.SolrAppointmentSlotPOJO;
 import fr.paris.lutece.plugins.appointment.modules.rest.util.contsants.AppointmentRestConstants;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
 import fr.paris.lutece.util.url.UrlItem;
@@ -69,6 +68,7 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 public class AppointmentSlotsService
 {
+    private static final Logger CLASS_LOGGER = LogManager.getLogger( );
 
     public static final String LUTECE_BASE_URL = "appointment-rest.lutece.base.url";
 
@@ -83,7 +83,7 @@ public class AppointmentSlotsService
     @PostConstruct
     public void init( )
     {
-        AppLogService.info( "DatatProvider loaded : {}", _dataProvider.getName( ) );
+        CLASS_LOGGER.info( "Appointment REST: data provider of the slots: {}", _dataProvider.getName( ) );
         _baseUrl = AppPropertiesService.getProperty( LUTECE_BASE_URL );
     }
 
@@ -174,7 +174,7 @@ public class AppointmentSlotsService
         catch( URISyntaxException e )
         {
             // the message and the cause quote the url
-            AppLogService.error( "Appointment REST: a slot of the search engine has an invalid url ({})", e.getReason( ) );
+            CLASS_LOGGER.error( "Appointment REST: a slot of the search engine has an invalid url ({})", e.getReason( ) );
             throw new AppException( "Invalid url of a slot: " + e.getReason( ) );
         }
         return params.stream( ).collect( Collectors.toMap( NameValuePair::getName, NameValuePair::getValue ) );
