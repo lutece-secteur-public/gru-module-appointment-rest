@@ -33,6 +33,7 @@
  */
 package fr.paris.lutece.plugins.appointment.modules.rest.service;
 
+import fr.paris.lutece.portal.service.util.RepeatedErrorLog;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -77,6 +78,7 @@ public class AppointmentSlotsService
 
     private static final ObjectMapper MAPPER = new ObjectMapper( );
     private static final Logger LOGGER = LogManager.getLogger( "lutece.application" );
+    private static final RepeatedErrorLog SKIPPED_SLOTS = new RepeatedErrorLog( LOGGER );
 
     private String _baseUrl;
 
@@ -131,7 +133,7 @@ public class AppointmentSlotsService
     {
         if ( slot == null || StringUtils.isBlank( slot.getUidFormString( ) ) || StringUtils.isBlank( slot.getUrl( ) ) )
         {
-            LOGGER.warn( "Search engine slot document skipped: no form id or no URL ({})", slot == null ? null : slot.getUidFormString( ) );
+            SKIPPED_SLOTS.warnWithoutException( "empty", "Search engine slot document skipped: no form id or no URL (form " + ( slot == null ? null : slot.getUidFormString( ) ) + ")" );
             return null;
         }
         try
@@ -140,7 +142,7 @@ public class AppointmentSlotsService
         }
         catch( RuntimeException e )
         {
-            LOGGER.warn( "Search engine slot document skipped: invalid URL or starting date ({}): {}", slot.getUidFormString( ), e.getClass( ).getName( ) );
+            SKIPPED_SLOTS.warnWithoutException( "invalid", "Search engine slot document skipped: invalid URL or starting date (form " + slot.getUidFormString( ) + "): " + e.getClass( ).getName( ) );
             return null;
         }
     }
@@ -173,9 +175,8 @@ public class AppointmentSlotsService
         }
         catch( URISyntaxException e )
         {
-            // the message and the cause quote the url
-            CLASS_LOGGER.error( "Appointment REST: a slot of the search engine has an invalid url ({})", e.getReason( ) );
-            throw new AppException( "Invalid url of a slot: " + e.getReason( ) );
+            // the message and the cause quote the url; the skipped slot is written by the caller
+            throw new AppException( "Invalid url of a slot: " + e.getReason( ), null, false );
         }
         return params.stream( ).collect( Collectors.toMap( NameValuePair::getName, NameValuePair::getValue ) );
     }
